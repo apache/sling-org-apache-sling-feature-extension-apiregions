@@ -243,7 +243,7 @@ For each property a JSON object contains additional information about this prope
 * `description` : A human readable description
 * `deprecated` : If this configuration should not be used anymore a human readable message.
 * `includes` : An array of values. If configured, these values must be present.
-* `excludes` : An array of values. If configured, these values must not be present.
+* `excludes` : An array of values. If configured, these values must not be present. This is checked for single values as well as for arrays and collections; values are compared exactly (case-sensitive).
 * `regex` : A regular expression to validate the value.
 * `range` : An object which can have a `min` and/or a `max` property to further specify the value range.
 * `options` : An array of objects acting as an enumeration for the allowed values. Each option must have a `value` property. It might also have a `title` or `description` property.
@@ -284,6 +284,25 @@ For each property a JSON object contains additional information about this prope
                     "cardinality" : -1,
                     "includes": ["https://sling.apache.org"],
                     "excludes" : ["https://outdated.apache.org"]
+                }
+            }
+        }
+    }
+  }
+```
+
+The following example forbids `everyone` and `anonymous` as Oak administrative principals, whether the property is configured as a single value or as an array:
+
+``` json
+"configuration-api:JSON" : {
+  "configurations" : {
+        "org.apache.jackrabbit.oak.security.authorization.AuthorizationConfigurationImpl" : {
+            "allow-additional-properties" : true,
+            "properties" : {
+                "administrativePrincipals" : {
+                    "mode" : "STRICT",
+                    "cardinality" : -1,
+                    "excludes" : ["everyone", "anonymous"]
                 }
             }
         }

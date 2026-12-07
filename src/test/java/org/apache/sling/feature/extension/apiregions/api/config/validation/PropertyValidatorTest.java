@@ -30,6 +30,7 @@ import org.apache.sling.feature.extension.apiregions.api.config.PropertyType;
 import org.apache.sling.feature.extension.apiregions.api.config.Range;
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -594,5 +595,48 @@ public class PropertyValidatorTest {
         } finally {
             this.validator.setLiveValues(false);
         }
+    }
+
+    @Test
+    public void testValidateExcludesSingleValue() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setExcludes(new String[] {"d", "e"});
+
+        // single values are checked against the excludes as well
+        validateError(prop, "d");
+        validateError(prop, "e");
+        validateValid(prop, "a");
+
+        // the comparison is exact, like for arrays and collections
+        validateValid(prop, "D");
+        validateValid(prop, " d");
+
+        // non string values are compared with their string representation
+        final PropertyDescription intProp = new PropertyDescription();
+        intProp.setType(PropertyType.INTEGER);
+        intProp.setExcludes(new String[] {"2"});
+        validateError(intProp, 2);
+        validateValid(intProp, 3);
+    }
+
+    @Test
+    public void testValidateIncludesNotCheckedForSingleValue() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setIncludes(new String[] {"x"});
+
+        // unchanged: includes are only checked for arrays and collections
+        validateValid(prop, "a");
+    }
+
+    @Test
+    public void testExcludedSingleValueDefinitiveMode() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setExcludes(new String[] {"d"});
+
+        final PropertyValidationResult result = validator.validate("d", prop, Mode.DEFINITIVE);
+        assertTrue(result.isValid());
+        assertEquals(1, result.getWarnings().size());
+        assertTrue(result.isUseDefaultValue());
+        assertArrayEquals(new String[] {"d"}, result.getUseExcludes());
     }
 }

@@ -24,6 +24,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -105,6 +106,7 @@ public class PropertyValidator {
                 // single value
                 values = null;
                 validateValue(context, desc, value);
+                validateExcludes(context, desc, Collections.singletonList(value));
             }
 
             if (values != null) {
@@ -184,11 +186,22 @@ public class PropertyValidator {
                 }
             }
         }
+        validateExcludes(context, desc, values);
+    }
+
+    /**
+     * Check that none of the values is listed in the excludes of the property description.
+     * This is done for single values as well as for arrays and collections.
+     * @param context The validation context
+     * @param desc The entity to report
+     * @param values The values to check
+     */
+    void validateExcludes(final Context context, final DescribableEntity desc, final List<Object> values) {
         if (context.description.getExcludes() != null) {
             for (final String exc : context.description.getExcludes()) {
                 boolean found = false;
                 for (final Object val : values) {
-                    if (exc.equals(val.toString())) {
+                    if (val != null && exc.equals(val.toString())) {
                         found = true;
                         break;
                     }

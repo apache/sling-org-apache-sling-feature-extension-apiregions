@@ -352,6 +352,10 @@ public class FeatureValidator {
                                         }
                                         changed = true;
                                     }
+                                } else if (excludes.contains(value.toString())) {
+                                    // single excluded value
+                                    cfg.getProperties().remove(propEntry.getKey());
+                                    changed = true;
                                 }
                             } else {
                                 cfg.getProperties().remove(propEntry.getKey());

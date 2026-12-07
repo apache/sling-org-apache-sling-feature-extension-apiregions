@@ -26,6 +26,9 @@ import java.util.Map;
 
 import org.apache.sling.feature.ArtifactId;
 import org.apache.sling.feature.Configuration;
+import org.apache.sling.feature.Extension;
+import org.apache.sling.feature.ExtensionState;
+import org.apache.sling.feature.ExtensionType;
 import org.apache.sling.feature.Feature;
 import org.apache.sling.feature.builder.BuilderContext;
 import org.apache.sling.feature.builder.FeatureBuilder;
@@ -1557,5 +1560,97 @@ public class FeatureValidatorTest {
         api.setRegion(Region.INTERNAL);
         result = validator.validate(feature, api);
         assertTrue(result.isValid());
+    }
+
+    @Test
+    public void testDefinitiveModeRemovesExcludedSingleValue() {
+        final Feature f = new Feature(ArtifactId.parse("g:a:1"));
+        final Configuration cfg = new Configuration("org.apache.sling");
+        cfg.getProperties().put("a", "b");
+        cfg.getProperties().put("b", "c");
+        f.getConfigurations().add(cfg);
+
+        final ConfigurationApi api = new ConfigurationApi();
+        api.setMode(Mode.DEFINITIVE);
+        final ConfigurationDescription desc = new ConfigurationDescription();
+        final PropertyDescription pda = new PropertyDescription();
+        pda.setExcludes(new String[] {"b", "e"});
+        final PropertyDescription pdb = new PropertyDescription();
+        pdb.setExcludes(new String[] {"b", "e"});
+        desc.getPropertyDescriptions().put("a", pda);
+        desc.getPropertyDescriptions().put("b", pdb);
+        api.getConfigurationDescriptions().put("org.apache.sling", desc);
+
+        final FeatureValidationResult result = this.validator.validate(f, api);
+        assertTrue(result.isValid());
+        assertEquals(
+                1,
+                result.getConfigurationResults()
+                        .get("org.apache.sling")
+                        .getPropertyResults()
+                        .get("a")
+                        .getWarnings()
+                        .size());
+
+        assertTrue(this.validator.applyDefaultValues(f, result));
+        // excluded single value is removed, the other one is kept
+        assertNull(cfg.getConfigurationProperties().get("a"));
+        assertEquals("c", cfg.getConfigurationProperties().get("b"));
+    }
+
+    /**
+     * A configuration API which forbids {@code everyone} and {@code anonymous} as Oak administrative principals,
+     * regardless whether the value is configured as a single value, an array or a collection.
+     */
+    @Test
+    public void testExcludesForbidsEveryoneAndAnonymousAsAdministrativePrincipals() throws Exception {
+        final String authzPid = "org.apache.jackrabbit.oak.security.authorization.AuthorizationConfigurationImpl";
+        final Feature apiFeature = new Feature(ArtifactId.parse("g:api:1"));
+        final Extension ext =
+                new Extension(ExtensionType.JSON, ConfigurationApi.EXTENSION_NAME, ExtensionState.OPTIONAL);
+        ext.setJSON("{ \"configurations\" : { \"" + authzPid + "\" : {"
+                + "\"allow-additional-properties\" : true,"
+                + "\"properties\" : { \"administrativePrincipals\" : {"
+                + "\"mode\" : \"STRICT\", \"cardinality\" : -1,"
+                + "\"excludes\" : [\"everyone\", \"anonymous\"]"
+                + "}}}}}");
+        apiFeature.getExtensions().add(ext);
+        final ConfigurationApi api = ConfigurationApi.getConfigurationApi(apiFeature);
+
+        final Object[] forbidden = new Object[] {
+            "everyone",
+            "anonymous",
+            new String[] {"administrators", "everyone"},
+            new ArrayList<>(Arrays.asList("anonymous", "administrators"))
+        };
+        for (final Object value : forbidden) {
+            final Feature f = new Feature(ArtifactId.parse("g:app:1"));
+            final Configuration c = new Configuration(authzPid);
+            c.getProperties().put("administrativePrincipals", value);
+            c.getProperties().put("importBehavior", "abort");
+            f.getConfigurations().add(c);
+
+            final FeatureValidationResult result = validator.validate(f, api);
+            assertFalse(String.valueOf(value), result.isValid());
+            final PropertyValidationResult propResult = result.getConfigurationResults()
+                    .get(authzPid)
+                    .getPropertyResults()
+                    .get("administrativePrincipals");
+            assertEquals(1, propResult.getErrors().size());
+            assertTrue(propResult.getErrors().get(0).startsWith("Not allowed excluded value "));
+        }
+
+        final Object[] allowed = new Object[] {
+            "administrators",
+            "Everyone",
+            new String[] {"administrators", "$[env:aemCloudAdministrators;default=administrators]"}
+        };
+        for (final Object value : allowed) {
+            final Feature f = new Feature(ArtifactId.parse("g:app:1"));
+            final Configuration c = new Configuration(authzPid);
+            c.getProperties().put("administrativePrincipals", value);
+            f.getConfigurations().add(c);
+            assertTrue(String.valueOf(value), validator.validate(f, api).isValid());
+        }
     }
 }
