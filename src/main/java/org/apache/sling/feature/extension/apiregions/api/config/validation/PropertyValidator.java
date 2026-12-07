@@ -123,7 +123,12 @@ public class PropertyValidator {
     }
 
     void setResult(final Context context, final DescribableEntity desc, final String msg) {
-        setResult(context.result, context.description.getDefaultValue(), context.validationMode, desc, msg);
+        final String validationMessage = context.description.getValidationMessage();
+        final String finalMsg =
+                validationMessage == null || validationMessage.trim().isEmpty()
+                        ? msg
+                        : msg.concat(". ").concat(validationMessage.trim());
+        setResult(context.result, context.description.getDefaultValue(), context.validationMode, desc, finalMsg);
     }
 
     static void setResult(

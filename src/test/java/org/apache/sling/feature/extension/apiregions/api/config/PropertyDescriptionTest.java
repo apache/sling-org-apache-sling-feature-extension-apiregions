@@ -195,4 +195,28 @@ public class PropertyDescriptionTest {
         entity.fromJSONObject(ext.getJSONStructure().asJsonObject());
         assertEquals(Mode.SILENT, entity.getMode());
     }
+
+    @Test
+    public void testValidationMessage() throws IOException {
+        final Extension ext = new Extension(ExtensionType.JSON, "a", ExtensionState.OPTIONAL);
+        ext.setJSON("{ \"regex\": \".\", \"validation-message\": \"Use another value.\"}");
+
+        final PropertyDescription entity = new PropertyDescription();
+        entity.fromJSONObject(ext.getJSONStructure().asJsonObject());
+        assertEquals("Use another value.", entity.getValidationMessage());
+        assertFalse(entity.getAttributes().containsKey("validation-message"));
+
+        // round trip
+        assertEquals(ext.getJSONStructure().asJsonObject(), entity.toJSONObject());
+
+        // not serialised if not set
+        entity.setValidationMessage(null);
+        ext.setJSON("{ \"regex\": \".\"}");
+        assertEquals(ext.getJSONStructure().asJsonObject(), entity.toJSONObject());
+
+        // cleared
+        entity.setValidationMessage("msg");
+        entity.clear();
+        assertNull(entity.getValidationMessage());
+    }
 }

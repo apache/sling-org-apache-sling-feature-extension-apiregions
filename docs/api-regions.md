@@ -251,6 +251,7 @@ For each property a JSON object contains additional information about this prope
 * `mode` : Validation mode for the property overriding the global one or one set for the configuration.
 * `placeholder-policy` : The placeholder policy defines whether a placeholder is allowed or required for a property. With `DEFAULT` the policy of the property type is used. `ALLOW`, `REQUIRE` , or `DENY` can be used to override that.
 * `placeholder-regex` : A regular expression to validate the value, used if the value is expressed as a placeholder.
+* `validation-message` : An optional human readable message which is added to every error or warning reported for a value of this property, for example to explain why a value is not allowed and how to fix the configuration.
 
 ``` json
 "configuration-api:JSON" : {
@@ -284,6 +285,25 @@ For each property a JSON object contains additional information about this prope
                     "cardinality" : -1,
                     "includes": ["https://sling.apache.org"],
                     "excludes" : ["https://outdated.apache.org"]
+                }
+            }
+        }
+    }
+  }
+```
+
+The following example forbids `admin` as the Sling anonymous user (ignoring case and surrounding whitespace) and explains why:
+
+``` json
+"configuration-api:JSON" : {
+  "configurations" : {
+        "org.apache.sling.engine.impl.auth.SlingAuthenticator" : {
+            "allow-additional-properties" : true,
+            "properties" : {
+                "sling.auth.anonymous.user" : {
+                    "mode" : "STRICT",
+                    "regex" : "(?is)(?!\\s*admin\\s*$).*",
+                    "validation-message" : "Requests without credentials would get administrator privileges. Remove 'sling.auth.anonymous.user' or use a user without administrator privileges."
                 }
             }
         }

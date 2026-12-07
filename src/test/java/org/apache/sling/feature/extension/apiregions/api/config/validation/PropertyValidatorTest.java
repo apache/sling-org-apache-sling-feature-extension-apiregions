@@ -595,4 +595,83 @@ public class PropertyValidatorTest {
             this.validator.setLiveValues(false);
         }
     }
+
+    @Test
+    public void testValidationMessageAddedToErrors() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setRegex("[a-z]+");
+        prop.setValidationMessage("Only lower case letters are allowed.");
+
+        // valid value: no message
+        PropertyValidationResult result = validator.validate("abc", prop, Mode.STRICT);
+        assertTrue(result.isValid());
+        assertTrue(result.getErrors().isEmpty());
+
+        // invalid value: message added to the error
+        result = validator.validate("ABC", prop, Mode.STRICT);
+        assertFalse(result.isValid());
+        assertEquals(1, result.getErrors().size());
+        assertEquals(
+                "Value ABC does not match regex [a-z]+. Only lower case letters are allowed.",
+                result.getErrors().get(0));
+
+        // and to the warning in lenient mode
+        result = validator.validate("ABC", prop, Mode.LENIENT);
+        assertTrue(result.isValid());
+        assertEquals(
+                "Value ABC does not match regex [a-z]+. Only lower case letters are allowed.",
+                result.getWarnings().get(0));
+
+        // since and enforce-on are still added at the end
+        prop.setSince("2026-01-01");
+        prop.setEnforceOn("2026-06-01");
+        result = validator.validate("ABC", prop, Mode.STRICT);
+        assertEquals(
+                "Value ABC does not match regex [a-z]+. Only lower case letters are allowed."
+                        + ". Since : 2026-01-01. Enforced on : 2026-06-01",
+                result.getErrors().get(0));
+    }
+
+    @Test
+    public void testValidationMessageForEveryFailure() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setCardinality(-1);
+        prop.setExcludes(new String[] {"x"});
+        prop.setRequired(true);
+        prop.setValidationMessage("Check the documentation.");
+
+        PropertyValidationResult result = validator.validate(new String[] {"a", "x"}, prop, Mode.STRICT);
+        assertEquals(1, result.getErrors().size());
+        assertEquals(
+                "Not allowed excluded value x found. Check the documentation.",
+                result.getErrors().get(0));
+
+        result = validator.validate(null, prop, Mode.STRICT);
+        assertEquals(1, result.getErrors().size());
+        assertEquals(
+                "No value provided. Check the documentation.",
+                result.getErrors().get(0));
+    }
+
+    @Test
+    public void testValidationMessageNotAddedToDeprecation() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setDeprecated("Do not use");
+        prop.setValidationMessage("Check the documentation.");
+
+        final PropertyValidationResult result = validator.validate("a", prop, Mode.STRICT);
+        assertTrue(result.isValid());
+        assertEquals(1, result.getWarnings().size());
+        assertEquals("Do not use", result.getWarnings().get(0));
+    }
+
+    @Test
+    public void testEmptyValidationMessageIgnored() {
+        final PropertyDescription prop = new PropertyDescription();
+        prop.setRegex("[a-z]+");
+        prop.setValidationMessage("  ");
+
+        final PropertyValidationResult result = validator.validate("ABC", prop, Mode.STRICT);
+        assertEquals("Value ABC does not match regex [a-z]+", result.getErrors().get(0));
+    }
 }

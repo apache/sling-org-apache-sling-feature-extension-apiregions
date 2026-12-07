@@ -26,6 +26,9 @@ import java.util.Map;
 
 import org.apache.sling.feature.ArtifactId;
 import org.apache.sling.feature.Configuration;
+import org.apache.sling.feature.Extension;
+import org.apache.sling.feature.ExtensionState;
+import org.apache.sling.feature.ExtensionType;
 import org.apache.sling.feature.Feature;
 import org.apache.sling.feature.builder.BuilderContext;
 import org.apache.sling.feature.builder.FeatureBuilder;
@@ -1557,5 +1560,57 @@ public class FeatureValidatorTest {
         api.setRegion(Region.INTERNAL);
         result = validator.validate(feature, api);
         assertTrue(result.isValid());
+    }
+
+    /**
+     * A configuration API which forbids {@code admin} as the Sling anonymous user, ignoring case and
+     * surrounding whitespace, and explains why.
+     */
+    @Test
+    public void testRegexWithValidationMessageForbidsAdminAsAnonymousUser() throws Exception {
+        final String authPid = "org.apache.sling.engine.impl.auth.SlingAuthenticator";
+        final Feature apiFeature = new Feature(ArtifactId.parse("g:api:1"));
+        final Extension ext =
+                new Extension(ExtensionType.JSON, ConfigurationApi.EXTENSION_NAME, ExtensionState.OPTIONAL);
+        ext.setJSON("{ \"configurations\" : { \"" + authPid + "\" : {"
+                + "\"allow-additional-properties\" : true,"
+                + "\"properties\" : { \"sling.auth.anonymous.user\" : {"
+                + "\"mode\" : \"STRICT\","
+                + "\"regex\" : \"(?is)(?!\\\\s*admin\\\\s*$).*\","
+                + "\"validation-message\" : \"Requests without credentials would get administrator privileges.\""
+                + "}}}}}");
+        apiFeature.getExtensions().add(ext);
+        final ConfigurationApi api = ConfigurationApi.getConfigurationApi(apiFeature);
+
+        for (final String admin : new String[] {"admin", "Admin", " ADMIN "}) {
+            final Feature f = new Feature(ArtifactId.parse("g:app:1"));
+            final Configuration c = new Configuration(authPid);
+            c.getProperties().put("sling.auth.anonymous.user", admin);
+            c.getProperties().put("sling.auth.anonymous.password", "secret");
+            c.getProperties().put("auth.sudo.cookie", "sudo");
+            f.getConfigurations().add(c);
+
+            final FeatureValidationResult result = validator.validate(f, api);
+            assertFalse(admin, result.isValid());
+            final PropertyValidationResult propResult = result.getConfigurationResults()
+                    .get(authPid)
+                    .getPropertyResults()
+                    .get("sling.auth.anonymous.user");
+            assertEquals(1, propResult.getErrors().size());
+            assertTrue(propResult
+                    .getErrors()
+                    .get(0)
+                    .endsWith(". Requests without credentials would get administrator privileges."));
+            // the password is never part of a message
+            assertFalse(propResult.getErrors().get(0).contains("secret"));
+        }
+
+        for (final String user : new String[] {"anonymous", "admin2", "myadmin"}) {
+            final Feature f = new Feature(ArtifactId.parse("g:app:1"));
+            final Configuration c = new Configuration(authPid);
+            c.getProperties().put("sling.auth.anonymous.user", user);
+            f.getConfigurations().add(c);
+            assertTrue(user, validator.validate(f, api).isValid());
+        }
     }
 }

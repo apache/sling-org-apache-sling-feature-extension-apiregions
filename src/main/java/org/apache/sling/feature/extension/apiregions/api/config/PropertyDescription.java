@@ -94,6 +94,12 @@ public class PropertyDescription extends DescribableEntity {
     private Pattern placeholderPattern;
 
     /**
+     * Optional message added to every validation error or warning of a value of this property.
+     * @since 2.2.0
+     */
+    private String validationMessage;
+
+    /**
      * Create a new description
      */
     public PropertyDescription() {
@@ -123,6 +129,7 @@ public class PropertyDescription extends DescribableEntity {
         this.setDefaultValue(null);
         this.setMode(null);
         this.setInternalMode(null);
+        this.setValidationMessage(null);
     }
 
     /**
@@ -193,6 +200,7 @@ public class PropertyDescription extends DescribableEntity {
                 this.setPlaceholderPolicy(PlaceholderPolicy.valueOf(policyVal.toUpperCase()));
             }
             this.setPlaceholderRegex(this.getString(InternalConstants.KEY_PLACEHOLDER_REGEX));
+            this.setValidationMessage(this.getString(InternalConstants.KEY_VALIDATION_MESSAGE));
         } catch (final JsonException | IllegalArgumentException e) {
             throw new IOException(e);
         }
@@ -261,6 +269,7 @@ public class PropertyDescription extends DescribableEntity {
                     this.getPlaceholderPolicy().name());
         }
         this.setString(objectBuilder, InternalConstants.KEY_PLACEHOLDER_REGEX, this.getPlaceholderRegex());
+        this.setString(objectBuilder, InternalConstants.KEY_VALIDATION_MESSAGE, this.getValidationMessage());
 
         return objectBuilder;
     }
@@ -530,5 +539,25 @@ public class PropertyDescription extends DescribableEntity {
      */
     public Pattern getPlaceholderRegexPattern() {
         return this.placeholderPattern;
+    }
+
+    /**
+     * Get the optional validation message. If set, this human readable message is added
+     * to every error or warning reported for a value of this property, for example to explain
+     * why a value is not allowed and how to fix the configuration.
+     * @return The validation message or {@code null}
+     * @since 2.2.0
+     */
+    public String getValidationMessage() {
+        return validationMessage;
+    }
+
+    /**
+     * Set the optional validation message.
+     * @param validationMessage The validation message or {@code null}
+     * @since 2.2.0
+     */
+    public void setValidationMessage(final String validationMessage) {
+        this.validationMessage = validationMessage;
     }
 }

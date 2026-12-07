@@ -96,4 +96,6 @@ abstract class InternalConstants {
     static final String KEY_INTERNAL_PROPERTIES = "internal-property-names";
 
     static final String KEY_INTERNAL_MODE = "internal-mode";
+
+    static final String KEY_VALIDATION_MESSAGE = "validation-message";
 }
